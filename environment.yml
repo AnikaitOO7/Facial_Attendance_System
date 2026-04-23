@@ -1,0 +1,20 @@
+name: attendance_env
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - "setuptools<70.0"
+  - dlib
+  - face_recognition
+  - opencv
+  - pip
+  - pip:
+    - fastapi
+    - uvicorn
+    - sqlalchemy
+    - jinja2
+    - python-multipart
+    - websockets
+    - itsdangerous
+    - httpx

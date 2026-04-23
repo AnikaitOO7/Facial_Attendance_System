@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% block title %}Attendance — QantAI{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header-row">
+    <div class="page-header">
+        <h1><i class="fa-solid fa-list-check" style="color:var(--accent-light);"></i> Attendance Log</h1>
+        <p class="text-muted">{{ total }} record{{ 's' if total != 1 else '' }} found. Page {{ page }} of {{ total_pages }}.</p>
+    </div>
+    <a href="/export?date_from={{ date_from }}&date_to={{ date_to }}&filter_class={{ filter_class }}" class="btn btn-secondary" id="btn-export">
+        <i class="fa-solid fa-download"></i> Export CSV
+    </a>
+</div>
+
+<!-- Filters -->
+<div class="glass-card" style="padding:1rem 1.5rem; margin-bottom:1.5rem;">
+    <form method="get" action="/attendance" class="filter-bar" id="filterForm">
+        <div class="filter-group">
+            <label class="filter-label">From</label>
+            <input type="date" name="date_from" class="form-control" value="{{ date_from }}" id="dateFrom">
+        </div>
+        <div class="filter-group">
+            <label class="filter-label">To</label>
+            <input type="date" name="date_to" class="form-control" value="{{ date_to }}" id="dateTo">
+        </div>
+        <div class="filter-group">
+            <label class="filter-label">Department</label>
+            <select name="filter_class" class="form-control" id="filterClass">
+                <option value="">All Departments</option>
+                {% for cls in classes %}
+                <option value="{{ cls }}" {% if filter_class == cls %}selected{% endif %}>{{ cls }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label class="filter-label">Designation</label>
+            <select name="filter_section" class="form-control" id="filterSection">
+                <option value="">All Designations</option>
+                {% for sec in sections %}
+                <option value="{{ sec }}" {% if filter_section == sec %}selected{% endif %}>{{ sec }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="fa-solid fa-filter"></i> Apply</button>
+            <a href="/attendance" class="btn btn-secondary btn-sm"><i class="fa-solid fa-rotate-left"></i> Reset</a>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnToday" title="Set to today">
+                <i class="fa-solid fa-calendar-day"></i> Today
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Table -->
+<div class="glass-card">
+    <div class="table-responsive">
+        <table id="attendanceTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Name</th>
+                    <th>Emp. ID</th>
+                    <th>Department</th>
+                    <th>Log In</th>
+                    <th>Log Out</th>
+                    <th>Duration</th>
+                    <th>Breaks</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in records %}
+                <tr>
+                    <td class="text-muted">{{ loop.index + (page - 1) * 50 }}</td>
+                    <td>{{ rec.date }}</td>
+                    <td style="font-weight:600;">{{ rec.user.name }}</td>
+                    <td><span class="badge badge-accent">{{ rec.user.roll_number }}</span></td>
+                    <td>{{ rec.user.student_class }}</td>
+                    <td>
+                        {% if rec.login_time %}
+                        <span class="badge badge-success"><i class="fa-solid fa-right-to-bracket"></i> {{ rec.login_time }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if rec.logout_time %}
+                        <span class="badge badge-warning"><i class="fa-solid fa-right-from-bracket"></i> {{ rec.logout_time }}</span>
+                        {% else %}
+                        <span class="att-not-logged-out"><i class="fa-solid fa-clock"></i> Not Logged Out</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if rec.duration %}
+                        <span class="att-duration">{{ rec.duration }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if rec.break_duration %}
+                        <span class="att-duration" style="color:var(--text-muted); font-size:0.8rem;">{{ rec.break_duration }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if rec.status == 'completed' %}
+                        <span class="att-status-badge att-completed"><i class="fa-solid fa-circle-check"></i> Done</span>
+                        {% elif rec.status == 'active' %}
+                        <span class="att-status-badge att-active"><i class="fa-solid fa-circle"></i> Active</span>
+                        {% else %}
+                        <span class="att-status-badge att-absent"><i class="fa-solid fa-circle-xmark"></i> Absent</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-inbox"></i>
+                            <p>No attendance records found for the selected filters.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if total_pages > 1 %}
+    <div class="pagination">
+        {% if page > 1 %}
+        <a href="/attendance?date_from={{ date_from }}&date_to={{ date_to }}&filter_class={{ filter_class }}&filter_section={{ filter_section }}&page={{ page - 1 }}"
+           class="btn btn-secondary btn-sm"><i class="fa-solid fa-chevron-left"></i> Prev</a>
+        {% endif %}
+        <span class="page-info">Page {{ page }} / {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="/attendance?date_from={{ date_from }}&date_to={{ date_to }}&filter_class={{ filter_class }}&filter_section={{ filter_section }}&page={{ page + 1 }}"
+           class="btn btn-secondary btn-sm">Next <i class="fa-solid fa-chevron-right"></i></a>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.att-not-logged-out {
+    display:inline-flex; align-items:center; gap:0.35rem;
+    font-size:0.75rem; font-weight:600; color:#f59e0b;
+    background:rgba(245,158,11,0.08); padding:0.2rem 0.6rem;
+    border-radius:1rem; border:1px solid rgba(245,158,11,0.15);
+}
+.att-duration { font-weight:700; font-size:0.88rem; font-variant-numeric:tabular-nums; }
+.att-status-badge {
+    display:inline-flex; align-items:center; gap:0.3rem;
+    padding:0.2rem 0.6rem; border-radius:1rem;
+    font-size:0.7rem; font-weight:600;
+}
+.att-completed { background:rgba(16,185,129,0.1); color:#10b981; }
+.att-active { background:rgba(99,102,241,0.1); color:#818cf8; }
+.att-absent { background:rgba(107,114,128,0.08); color:#6b7280; }
+</style>
+
+<script>
+// Quick "Today" button
+document.getElementById('btnToday').addEventListener('click', () => {
+    const today = '{{ today }}';
+    document.getElementById('dateFrom').value = today;
+    document.getElementById('dateTo').value = today;
+    document.getElementById('filterForm').submit();
+});
+</script>
+{% endblock %}

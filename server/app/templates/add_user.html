@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block title %}Add Employee — QantAI Admin{% endblock %}
+
+{% block content %}
+<div style="max-width:620px; margin:0 auto;">
+
+    <a href="/employees" class="back-link"><i class="fa-solid fa-arrow-left"></i> Back to Employees</a>
+
+    <div class="page-header">
+        <h1><i class="fa-solid fa-user-plus" style="color:var(--accent-light);"></i> Add New Employee</h1>
+        <p class="text-muted">Register an employee by uploading or capturing their photo.</p>
+    </div>
+
+    <div class="glass-card">
+        <form id="addUserForm">
+            <div class="form-group">
+                <label for="au-name">Full Name</label>
+                <input type="text" id="au-name" class="form-control" placeholder="John Doe" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="au-roll">Employee ID</label>
+                    <input type="text" id="au-roll" class="form-control" placeholder="EMP001" required>
+                </div>
+                <div class="form-group">
+                    <label for="au-class">Department</label>
+                    <input type="text" id="au-class" class="form-control" placeholder="Engineering" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="au-section">Designation</label>
+                <input type="text" id="au-section" class="form-control" placeholder="Software Engineer" required>
+            </div>
+
+            <!-- Photo Source Toggle -->
+            <div class="form-group">
+                <label>Face Photo</label>
+                <div class="photo-source-toggle">
+                    <button type="button" class="photo-tab active" id="tabUpload" onclick="switchPhotoTab('upload')">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Browse File
+                    </button>
+                    <button type="button" class="photo-tab" id="tabCamera" onclick="switchPhotoTab('camera')">
+                        <i class="fa-solid fa-camera"></i> Live Capture
+                    </button>
+                </div>
+
+                <!-- Upload Panel -->
+                <div id="panelUpload" class="photo-panel">
+                    <div class="file-upload-area" id="dropZone">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <p>Drag & drop an image here, or <span class="file-upload-link">browse</span></p>
+                        <p class="text-muted" style="font-size:0.75rem;">Clear, well-lit photo with a single face visible.</p>
+                        <input type="file" id="au-image" accept="image/jpeg,image/png">
+                    </div>
+                    <div id="uploadPreview" class="image-preview" style="display:none;">
+                        <img id="uploadPreviewImg" alt="Preview">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="clearUploadPreview()">
+                            <i class="fa-solid fa-xmark"></i> Remove
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Camera Panel -->
+                <div id="panelCamera" class="photo-panel" style="display:none;">
+                    <div class="camera-container">
+                        <video id="cameraFeed" autoplay playsinline></video>
+                        <div class="camera-overlay">
+                            <div class="camera-crosshair"></div>
+                        </div>
+                    </div>
+                    <div class="camera-controls">
+                        <button type="button" class="btn btn-primary" id="captureBtn" onclick="capturePhoto()">
+                            <i class="fa-solid fa-camera"></i> Capture
+                        </button>
+                    </div>
+                    <div id="cameraPreview" class="image-preview" style="display:none;">
+                        <img id="cameraPreviewImg" alt="Captured">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="retakePhoto()">
+                            <i class="fa-solid fa-rotate-left"></i> Retake
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" id="auBtn" class="btn btn-primary" style="width:100%; margin-top:0.5rem;">
+                <i class="fa-solid fa-plus"></i> Register Employee
+            </button>
+        </form>
+
+        <div id="formMessage" class="form-message"></div>
+    </div>
+</div>
+
+<style>
+.photo-source-toggle {
+    display:flex; gap:0.5rem; margin-bottom:1rem;
+    background:rgba(10,14,26,0.6); border:1px solid var(--border);
+    border-radius:var(--radius); padding:0.3rem;
+}
+.photo-tab {
+    flex:1; padding:0.6rem 1rem; border:none; border-radius:calc(var(--radius) - 2px);
+    font-family:inherit; font-size:0.85rem; font-weight:600;
+    cursor:pointer; transition:all 0.25s ease;
+    background:transparent; color:var(--text-secondary);
+    display:flex; align-items:center; justify-content:center; gap:0.4rem;
+}
+.photo-tab:hover { color:var(--text-primary); }
+.photo-tab.active {
+    background:var(--accent-glow); color:var(--accent-light);
+}
+.camera-container {
+    position:relative; border-radius:var(--radius-lg); overflow:hidden;
+    border:2px solid var(--border); background:#000;
+}
+.camera-container video {
+    display:block; width:100%; max-height:320px; object-fit:cover;
+}
+.camera-overlay {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    pointer-events:none;
+}
+.camera-crosshair {
+    width:140px; height:180px; border:2px solid rgba(99,102,241,0.5);
+    border-radius:50%; animation:pulseCross 2s ease-in-out infinite;
+}
+@keyframes pulseCross {
+    0%,100% { border-color:rgba(99,102,241,0.3); transform:scale(1); }
+    50% { border-color:rgba(99,102,241,0.7); transform:scale(1.02); }
+}
+.camera-controls {
+    display:flex; justify-content:center; margin-top:0.75rem; gap:0.5rem;
+}
+</style>
+
+<script>
+let photoSource = 'upload'; // 'upload' or 'camera'
+let capturedBlob = null;
+let cameraStream = null;
+
+// Tab switching
+function switchPhotoTab(tab) {
+    photoSource = tab;
+    document.getElementById('tabUpload').classList.toggle('active', tab === 'upload');
+    document.getElementById('tabCamera').classList.toggle('active', tab === 'camera');
+    document.getElementById('panelUpload').style.display = tab === 'upload' ? 'block' : 'none';
+    document.getElementById('panelCamera').style.display = tab === 'camera' ? 'block' : 'none';
+
+    if (tab === 'camera') {
+        startCamera();
+    } else {
+        stopCamera();
+    }
+}
+
+// Camera
+async function startCamera() {
+    try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: 640, height: 480, facingMode: 'user' }
+        });
+        document.getElementById('cameraFeed').srcObject = cameraStream;
+        document.getElementById('cameraFeed').style.display = 'block';
+        document.getElementById('captureBtn').style.display = 'inline-flex';
+        document.getElementById('cameraPreview').style.display = 'none';
+    } catch (e) {
+        alert('Camera access denied. Please allow camera permissions.');
+    }
+}
+
+function stopCamera() {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+    }
+}
+
+function capturePhoto() {
+    const video = document.getElementById('cameraFeed');
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+
+    canvas.toBlob((blob) => {
+        capturedBlob = blob;
+        const url = URL.createObjectURL(blob);
+        document.getElementById('cameraPreviewImg').src = url;
+        document.getElementById('cameraPreview').style.display = 'flex';
+        document.getElementById('cameraFeed').style.display = 'none';
+        document.getElementById('captureBtn').style.display = 'none';
+    }, 'image/jpeg', 0.92);
+}
+
+function retakePhoto() {
+    capturedBlob = null;
+    document.getElementById('cameraPreview').style.display = 'none';
+    document.getElementById('cameraFeed').style.display = 'block';
+    document.getElementById('captureBtn').style.display = 'inline-flex';
+}
+
+// Upload drag & drop
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('au-image');
+const uploadPreview = document.getElementById('uploadPreview');
+const uploadPreviewImg = document.getElementById('uploadPreviewImg');
+
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        showUploadPreview(e.dataTransfer.files[0]);
+    }
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) showUploadPreview(fileInput.files[0]); });
+
+function showUploadPreview(file) {
+    const reader = new FileReader();
+    reader.onload = e => {
+        uploadPreviewImg.src = e.target.result;
+        uploadPreview.style.display = 'flex';
+        dropZone.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+}
+
+function clearUploadPreview() {
+    fileInput.value = '';
+    uploadPreview.style.display = 'none';
+    dropZone.style.display = 'flex';
+}
+
+// Submit
+document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('formMessage');
+    const btn = document.getElementById('auBtn');
+
+    // Validate photo
+    if (photoSource === 'upload' && !fileInput.files[0]) {
+        msg.innerHTML = '<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Please select a photo.</span>';
+        return;
+    }
+    if (photoSource === 'camera' && !capturedBlob) {
+        msg.innerHTML = '<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Please capture a photo first.</span>';
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+    msg.innerHTML = '';
+
+    const fd = new FormData();
+    fd.append("name",          document.getElementById("au-name").value);
+    fd.append("roll_number",   document.getElementById("au-roll").value);
+    fd.append("student_class", document.getElementById("au-class").value);
+    fd.append("section",       document.getElementById("au-section").value);
+
+    if (photoSource === 'camera') {
+        fd.append("image", capturedBlob, "capture.jpg");
+    } else {
+        fd.append("image", fileInput.files[0]);
+    }
+
+    try {
+        const res = await fetch("/api/add_user", { method: "POST", body: fd });
+        const data = await res.json();
+        if (res.ok) {
+            msg.innerHTML = `<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> ${data.message}</span>`;
+            document.getElementById("addUserForm").reset();
+            clearUploadPreview();
+            capturedBlob = null;
+            switchPhotoTab('upload');
+        } else {
+            msg.innerHTML = `<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> ${data.message}</span>`;
+        }
+    } catch {
+        msg.innerHTML = '<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Network error.</span>';
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Register Employee';
+});
+</script>
+{% endblock %}

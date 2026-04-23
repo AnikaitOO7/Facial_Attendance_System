@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scanner Kiosk — QantAI Attendance</title>
+    <meta name="description" content="Face attendance scanner kiosk.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/static/scanner.css">
+</head>
+<body>
+    <!-- Ambient glows -->
+    <div class="glow glow-1"></div>
+    <div class="glow glow-2"></div>
+
+    <!-- Connection status -->
+    <div class="connection-bar" id="connectionBar">
+        <i class="fa-solid fa-circle-notch fa-spin"></i>
+        <span id="connectionText">Connecting to server...</span>
+    </div>
+
+    <!-- Clock -->
+    <div class="kiosk-clock" id="clock"></div>
+
+    <!-- Main Scanner -->
+    <div class="kiosk-container">
+        <div class="kiosk-logo">
+            <div class="kiosk-logo-icon"><i class="fa-solid fa-fingerprint"></i></div>
+            <h1>QantAI Attendance</h1>
+        </div>
+
+        <!-- IN / OUT Toggle -->
+        <div class="mode-toggle" id="modeToggle">
+            <button class="mode-btn mode-in active" id="btnModeIn" onclick="setMode('IN')">
+                <i class="fa-solid fa-right-to-bracket"></i> Log In
+            </button>
+            <button class="mode-btn mode-out" id="btnModeOut" onclick="setMode('OUT')">
+                <i class="fa-solid fa-right-from-bracket"></i> Log Out
+            </button>
+        </div>
+
+        <div class="scanner-card" id="scannerCard">
+            <div class="video-wrapper" id="videoWrapper">
+                <video id="videoFeed" autoplay playsinline></video>
+                <div class="scan-line" id="scanLine"></div>
+                <div class="scan-corners"></div>
+                <div class="scan-corner-bl"></div>
+                <div class="scan-corner-br"></div>
+            </div>
+
+            <div id="statusBadge" class="status-badge status-scanning">
+                <i id="statusIcon" class="fa-solid fa-circle-notch fa-spin"></i>
+                <span id="statusText">Initializing camera...</span>
+            </div>
+
+            <!-- Result card (shown on match) -->
+            <div id="resultCard" class="result-card" style="display:none;">
+                <div id="resultAvatar" class="result-avatar"></div>
+                <div class="result-details">
+                    <h2 id="resultName"></h2>
+                    <p id="resultDetail"></p>
+                    <span id="resultAction" class="result-action-badge"></span>
+                </div>
+            </div>
+        </div>
+
+        <p class="kiosk-instruction">
+            <i class="fa-solid fa-face-smile"></i>
+            Position your face in front of the camera
+        </p>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const video = document.getElementById('videoFeed');
+        const badge = document.getElementById('statusBadge');
+        const icon = document.getElementById('statusIcon');
+        const text = document.getElementById('statusText');
+        const connBar = document.getElementById('connectionBar');
+        const connText = document.getElementById('connectionText');
+        const resultCard = document.getElementById('resultCard');
+        const resultAvatar = document.getElementById('resultAvatar');
+        const resultName = document.getElementById('resultName');
+        const resultDetail = document.getElementById('resultDetail');
+        const resultAction = document.getElementById('resultAction');
+        const scannerCard = document.getElementById('scannerCard');
+        const scanLine = document.getElementById('scanLine');
+        const clock = document.getElementById('clock');
+
+        let scanning = false;
+        let cooldown = false;
+        let currentMode = 'IN'; // 'IN' or 'OUT'
+
+        // Clock
+        function updateClock() {
+            const now = new Date();
+            clock.textContent = now.toLocaleTimeString('en-US', { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // Mode toggle
+        window.setMode = function(mode) {
+            currentMode = mode;
+            document.getElementById('btnModeIn').classList.toggle('active', mode === 'IN');
+            document.getElementById('btnModeOut').classList.toggle('active', mode === 'OUT');
+            scannerCard.className = mode === 'OUT' ? 'scanner-card scanner-card-out' : 'scanner-card';
+            scanLine.className = mode === 'OUT' ? 'scan-line scan-line-out' : 'scan-line';
+        };
+
+        function setStatus(cls, iconCls, msg) {
+            badge.className = 'status-badge ' + cls;
+            icon.className = iconCls;
+            text.textContent = msg;
+        }
+
+        function setConnection(ok, msg) {
+            connBar.className = 'connection-bar ' + (ok ? 'conn-ok' : 'conn-error');
+            connBar.querySelector('i').className = ok ? 'fa-solid fa-circle' : 'fa-solid fa-triangle-exclamation';
+            connText.textContent = msg;
+        }
+
+        function showResult(name, detail, type, action) {
+            resultAvatar.textContent = name[0].toUpperCase();
+            resultName.textContent = name;
+            resultDetail.textContent = detail;
+            resultAction.textContent = action === 'OUT' ? '⬅ LOG OUT' : '➡ LOG IN';
+            resultAction.className = 'result-action-badge ' + (action === 'OUT' ? 'badge-out' : 'badge-in');
+            resultCard.className = 'result-card result-' + type;
+            resultCard.style.display = 'flex';
+
+            setTimeout(() => {
+                resultCard.style.display = 'none';
+                cooldown = false;
+            }, 4000);
+        }
+
+        // Check server connectivity
+        async function checkHealth() {
+            try {
+                const r = await fetch('/api/health');
+                if (r.ok) {
+                    setConnection(true, 'Server connected');
+                    return true;
+                }
+            } catch {}
+            setConnection(false, 'Server unreachable — retrying...');
+            return false;
+        }
+
+        // Send frame to server for recognition
+        async function sendFrame() {
+            if (cooldown || !scanning) return;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            canvas.toBlob(async (blob) => {
+                if (!blob) return;
+                const fd = new FormData();
+                fd.append('image', blob, 'capture.jpg');
+                fd.append('action', currentMode);
+
+                try {
+                    const res = await fetch('/api/proxy_scan', { method: 'POST', body: fd });
+                    const data = await res.json();
+
+                    if (data.status === 'success') {
+                        cooldown = true;
+                        const verb = currentMode === 'OUT' ? 'Logged Out' : 'Logged In';
+                        setStatus('status-success', 'fa-solid fa-circle-check', `${verb}: ${data.name}`);
+                        showResult(data.name, `${data.roll_number || ''} · Confidence: ${(data.confidence * 100).toFixed(0)}%`, 'success', currentMode);
+                    } else if (data.status === 'info') {
+                        cooldown = true;
+                        setStatus('status-info', 'fa-solid fa-circle-info', data.message);
+                        showResult(data.name, data.message, 'info', currentMode);
+                    } else if (data.status === 'unknown') {
+                        setStatus('status-error', 'fa-solid fa-circle-xmark', data.message);
+                    } else if (data.status === 'no_face') {
+                        setStatus('status-scanning', 'fa-solid fa-circle-notch fa-spin', currentMode === 'OUT' ? 'Scanning (Log Out)...' : 'Scanning (Log In)...');
+                    } else if (data.status === 'error') {
+                        setStatus('status-error', 'fa-solid fa-triangle-exclamation', data.message);
+                    }
+                } catch {
+                    setConnection(false, 'Connection lost — retrying...');
+                }
+            }, 'image/jpeg', 0.65);
+        }
+
+        // Start camera and scanning
+        async function init() {
+            const healthy = await checkHealth();
+            if (!healthy) {
+                setStatus('status-error', 'fa-solid fa-triangle-exclamation', 'Server not reachable');
+                const retryInterval = setInterval(async () => {
+                    if (await checkHealth()) {
+                        clearInterval(retryInterval);
+                        startScanning();
+                    }
+                }, 5000);
+            }
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 640, height: 480, facingMode: 'user' }
+                });
+                video.srcObject = stream;
+                if (healthy) startScanning();
+            } catch {
+                setStatus('status-error', 'fa-solid fa-video-slash', 'Camera access denied');
+            }
+        }
+
+        function startScanning() {
+            scanning = true;
+            setStatus('status-scanning', 'fa-solid fa-circle-notch fa-spin', 'Scanning (Log In)...');
+            setInterval(sendFrame, 1500);
+        }
+
+        setInterval(checkHealth, 30000);
+        init();
+    });
+    </script>
+</body>
+</html>

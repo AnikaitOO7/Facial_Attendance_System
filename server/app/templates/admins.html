@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}Admin Management — QantAI{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header-row">
+    <div class="page-header">
+        <h1><i class="fa-solid fa-user-shield" style="color:var(--accent-light);"></i> Admin Management</h1>
+        <p class="text-muted">Manage administrator accounts. Only superadmins can access this page.</p>
+    </div>
+</div>
+
+<div class="admin-management-grid">
+
+    <!-- Create New Admin -->
+    <div class="glass-card" id="card-create-admin">
+        <h3 class="card-title"><i class="fa-solid fa-user-plus"></i> Create Admin</h3>
+        <form id="createAdminForm">
+            <div class="form-group">
+                <label for="new-username">Username</label>
+                <input type="text" id="new-username" class="form-control" placeholder="johndoe" required
+                       pattern="[a-zA-Z0-9_]+" title="Letters, numbers, and underscores only">
+            </div>
+            <div class="form-group">
+                <label for="new-display">Display Name</label>
+                <input type="text" id="new-display" class="form-control" placeholder="John Doe" required>
+            </div>
+            <div class="form-group">
+                <label for="new-password">Password</label>
+                <input type="password" id="new-password" class="form-control" placeholder="••••••••" required minlength="6">
+            </div>
+            <div class="form-group">
+                <label for="new-role">Role</label>
+                <select id="new-role" class="form-control">
+                    <option value="admin">Admin</option>
+                    <option value="superadmin">Super Admin</option>
+                </select>
+                <p class="text-muted" style="font-size:0.75rem; margin-top:0.3rem;">
+                    Superadmins can manage other admin accounts.
+                </p>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width:100%;" id="createAdminBtn">
+                <i class="fa-solid fa-plus"></i> Create Admin
+            </button>
+        </form>
+        <div id="createMsg" class="form-message"></div>
+    </div>
+
+    <!-- Admin List -->
+    <div class="glass-card" id="card-admin-list">
+        <h3 class="card-title"><i class="fa-solid fa-list"></i> Active Admins ({{ admins|length }})</h3>
+        <div class="admin-list">
+            {% for a in admins %}
+            <div class="admin-list-item" id="admin-item-{{ a.id }}">
+                <div class="admin-list-avatar {{ 'superadmin-ring' if a.role == 'superadmin' }}">
+                    {{ a.display_name[0].upper() }}
+                </div>
+                <div class="admin-list-info">
+                    <h4>{{ a.display_name }}</h4>
+                    <p>
+                        <span class="badge {{ 'badge-warning' if a.role == 'superadmin' else 'badge-accent' }}">
+                            {{ a.role }}
+                        </span>
+                        <span class="text-muted" style="font-size:0.72rem; margin-left:0.35rem;">
+                            @{{ a.username }} · {{ a.created_at.strftime('%b %d, %Y') }}
+                        </span>
+                    </p>
+                </div>
+                {% if a.username != admin.username %}
+                <button onclick="deleteAdmin({{ a.id }}, '{{ a.display_name }}')"
+                        class="btn btn-danger btn-sm" title="Delete admin" id="del-admin-{{ a.id }}">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+                {% else %}
+                <span class="badge badge-success" style="font-size:0.7rem;">You</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+
+<!-- Change Own Password -->
+<div class="glass-card" style="max-width:500px; margin-top:1.5rem;" id="card-change-pw">
+    <h3 class="card-title"><i class="fa-solid fa-key"></i> Change Your Password</h3>
+    <form id="changePwForm">
+        <div class="form-group">
+            <label for="cur-pw">Current Password</label>
+            <input type="password" id="cur-pw" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label for="new-pw">New Password</label>
+            <input type="password" id="new-pw" class="form-control" required minlength="6">
+        </div>
+        <button type="submit" class="btn btn-secondary" style="width:100%;" id="changePwBtn">
+            <i class="fa-solid fa-key"></i> Update Password
+        </button>
+    </form>
+    <div id="pwMsg" class="form-message"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast" role="alert"></div>
+
+<script>
+// Create admin
+document.getElementById('createAdminForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('createMsg');
+    const btn = document.getElementById('createAdminBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Creating...';
+
+    const fd = new FormData();
+    fd.append('username',     document.getElementById('new-username').value);
+    fd.append('display_name', document.getElementById('new-display').value);
+    fd.append('password',     document.getElementById('new-password').value);
+    fd.append('role',         document.getElementById('new-role').value);
+
+    try {
+        const res = await fetch('/api/add_admin', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok) {
+            msg.innerHTML = `<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> ${data.message}</span>`;
+            setTimeout(() => location.reload(), 1200);
+        } else {
+            msg.innerHTML = `<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> ${data.message}</span>`;
+        }
+    } catch {
+        msg.innerHTML = '<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Network error.</span>';
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-plus"></i> Create Admin';
+});
+
+// Delete admin
+async function deleteAdmin(id, name) {
+    if (!confirm(`Delete admin "${name}"?\n\nThis action cannot be undone.`)) return;
+    const btn = document.getElementById(`del-admin-${id}`);
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+    btn.disabled = true;
+
+    try {
+        const res = await fetch(`/api/delete_admin/${id}`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok) {
+            const item = document.getElementById(`admin-item-${id}`);
+            item.style.opacity = '0'; item.style.transform = 'scale(0.9)'; item.style.transition = '0.3s ease';
+            setTimeout(() => item.remove(), 300);
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || 'Failed.', 'error');
+            btn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+            btn.disabled = false;
+        }
+    } catch {
+        showToast('Network error.', 'error');
+        btn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+        btn.disabled = false;
+    }
+}
+
+// Change password
+document.getElementById('changePwForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pwMsg');
+    const btn = document.getElementById('changePwBtn');
+    btn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('current_password', document.getElementById('cur-pw').value);
+    fd.append('new_password',     document.getElementById('new-pw').value);
+
+    try {
+        const res = await fetch('/api/change_password', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok) {
+            msg.innerHTML = `<span style="color:var(--success)"><i class="fa-solid fa-circle-check"></i> ${data.message}</span>`;
+            document.getElementById('changePwForm').reset();
+        } else {
+            msg.innerHTML = `<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> ${data.message}</span>`;
+        }
+    } catch {
+        msg.innerHTML = '<span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark"></i> Network error.</span>';
+    }
+    btn.disabled = false;
+});
+
+function showToast(m, t) {
+    const toast = document.getElementById('toast');
+    toast.textContent = m;
+    toast.className = `toast toast-${t} show`;
+    setTimeout(() => { toast.className = 'toast'; }, 3500);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — QantAI Attendance{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header-row">
+    <div class="page-header">
+        <h1><i class="fa-solid fa-gauge-high" style="color:var(--accent-light);"></i> Dashboard</h1>
+        <p class="text-muted">Welcome back, <strong>{{ admin.username }}</strong> — here's today's summary.</p>
+    </div>
+    <div class="header-actions">
+        <a href="/employees/add" class="btn btn-primary" id="btn-add-user"><i class="fa-solid fa-user-plus"></i> Add Employee</a>
+        <a href="/attendance?date_from={{ today }}&date_to={{ today }}" class="btn btn-secondary" id="btn-view-today"><i class="fa-solid fa-calendar-day"></i> Today's Log</a>
+    </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="stats-grid">
+    <div class="stat-card" id="stat-total">
+        <div class="stat-icon purple"><i class="fa-solid fa-users"></i></div>
+        <div class="stat-info">
+            <h3>{{ total_users }}</h3>
+            <p>Registered Employees</p>
+        </div>
+    </div>
+    <div class="stat-card" id="stat-present">
+        <div class="stat-icon green"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-info">
+            <h3>{{ today_count }}</h3>
+            <p>Present Today</p>
+        </div>
+    </div>
+    <div class="stat-card" id="stat-absent">
+        <div class="stat-icon orange"><i class="fa-solid fa-user-minus"></i></div>
+        <div class="stat-info">
+            <h3>{{ absent_count }}</h3>
+            <p>Absent Today</p>
+        </div>
+    </div>
+    <div class="stat-card" id="stat-rate">
+        <div class="stat-icon blue"><i class="fa-solid fa-chart-pie"></i></div>
+        <div class="stat-info">
+            <h3>{{ rate }}%</h3>
+            <p>Attendance Rate</p>
+        </div>
+    </div>
+</div>
+
+<!-- Content Grid -->
+<div class="dashboard-grid">
+
+    <!-- Recent Activity Feed -->
+    <div class="glass-card" id="card-recent">
+        <h3 class="card-title"><i class="fa-solid fa-bolt"></i> Today's Activity</h3>
+        {% if recent %}
+        <div class="activity-feed">
+            {% for att in recent %}
+            <div class="activity-item">
+                <div class="activity-avatar">{{ att.user.name[0].upper() }}</div>
+                <div class="activity-info">
+                    <span class="activity-name">{{ att.user.name }}</span>
+                    <span class="activity-meta">{{ att.user.roll_number }} · {{ att.user.student_class }} · {{ att.user.section }}</span>
+                </div>
+                <div class="activity-time">
+                    <span class="badge badge-success">{{ att.timestamp.strftime('%I:%M %p') }}</span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-clock"></i>
+            <p>No attendance recorded yet today.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Class-wise Breakdown -->
+    <div class="glass-card" id="card-breakdown">
+        <h3 class="card-title"><i class="fa-solid fa-chart-bar"></i> Department Breakdown</h3>
+        {% if class_breakdown %}
+        <div class="breakdown-list">
+            {% for cls in class_breakdown %}
+            <div class="breakdown-item">
+                <div class="breakdown-header">
+                    <span class="breakdown-name">{{ cls.name }}</span>
+                    <span class="breakdown-stat">{{ cls.present }}/{{ cls.total }}</span>
+                </div>
+                <div class="progress-bar-track">
+                    <div class="progress-bar-fill" style="width: {{ cls.rate }}%;"></div>
+                </div>
+                <div class="breakdown-rate">{{ cls.rate }}%</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <i class="fa-solid fa-chart-bar"></i>
+            <p>No department data yet.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+
+<script>
+// Animate stat numbers on page load
+document.querySelectorAll('.stat-info h3').forEach(el => {
+    const target = parseFloat(el.textContent);
+    if (isNaN(target)) return;
+    const isFloat = el.textContent.includes('%');
+    let current = 0;
+    const step = target / 40;
+    const timer = setInterval(() => {
+        current = Math.min(current + step, target);
+        el.textContent = isFloat ? current.toFixed(1) + '%' : Math.round(current);
+        if (current >= target) clearInterval(timer);
+    }, 16);
+});
+</script>
+{% endblock %}

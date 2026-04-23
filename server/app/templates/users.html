@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Employees — QantAI Attendance{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header-row">
+    <div class="page-header">
+        <h1><i class="fa-solid fa-users" style="color:var(--accent-light);"></i> Employees</h1>
+        <p class="text-muted">{{ total }} employee{{ 's' if total != 1 else '' }} registered in the system.</p>
+    </div>
+    <a href="/employees/add" class="btn btn-primary" id="btn-add-user">
+        <i class="fa-solid fa-user-plus"></i> Add Employee
+    </a>
+</div>
+
+<!-- Search Bar -->
+<div class="glass-card" style="padding:1rem 1.5rem; margin-bottom:1.5rem;">
+    <form method="get" action="/employees" class="search-bar" id="searchForm">
+        <div class="search-input-wrapper">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" name="search" id="searchInput" class="form-control search-control"
+                   placeholder="Search by name or employee ID..." value="{{ search }}" autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-filter"></i> Search
+        </button>
+        {% if search %}
+        <a href="/employees" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-xmark"></i> Clear
+        </a>
+        {% endif %}
+    </form>
+</div>
+
+<!-- Employees by Department -->
+{% if grouped_users %}
+    {% for dept_name, users in grouped_users.items() %}
+    <div class="glass-card" style="margin-bottom:1.25rem;" id="dept-group-{{ loop.index }}">
+        <div class="class-group-header">
+            <h3 class="card-title" style="margin-bottom:0;">
+                <i class="fa-solid fa-building"></i> {{ dept_name }}
+                <span class="group-count">{{ users|length }} employee{{ 's' if users|length != 1 else '' }}</span>
+            </h3>
+        </div>
+        <div class="users-grid">
+            {% for user in users %}
+            <div class="user-card-v2" id="user-card-{{ user.id }}">
+                <div class="user-card-avatar">{{ user.name[0].upper() }}</div>
+                <div class="user-card-body">
+                    <h4 class="user-card-name">{{ user.name }}</h4>
+                    <div class="user-card-meta">
+                        <span class="badge badge-accent">{{ user.roll_number }}</span>
+                        <span class="user-card-section">{{ user.section }}</span>
+                    </div>
+                </div>
+                <button onclick="deleteUser({{ user.id }}, '{{ user.name }}')"
+                        class="btn btn-danger btn-sm user-delete-btn"
+                        title="Delete employee" id="del-{{ user.id }}">
+                    <i class="fa-solid fa-trash-can"></i>
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+<div class="glass-card">
+    <div class="empty-state">
+        <i class="fa-solid fa-users-slash"></i>
+        <p>{% if search %}No employees match "{{ search }}".{% else %}No employees registered yet.{% endif %}</p>
+        {% if not search %}
+        <a href="/employees/add" class="btn btn-primary" style="margin-top:1rem;">
+            <i class="fa-solid fa-user-plus"></i> Register First Employee
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Toast notification -->
+<div id="toast" class="toast" role="alert" aria-live="assertive"></div>
+
+<script>
+async function deleteUser(id, name) {
+    if (!confirm(`Delete "${name}" and all their attendance records?\n\nThis action cannot be undone.`)) return;
+    const btn = document.getElementById(`del-${id}`);
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i>';
+    btn.disabled = true;
+
+    try {
+        const r = await fetch(`/api/delete_user/${id}`, { method: "POST" });
+        const data = await r.json();
+        if (r.ok) {
+            const card = document.getElementById(`user-card-${id}`);
+            card.style.opacity = '0';
+            card.style.transform = 'scale(0.9)';
+            card.style.transition = '0.3s ease';
+            setTimeout(() => { card.remove(); }, 300);
+            showToast(data.message, 'success');
+        } else {
+            showToast(data.message || 'Failed to delete.', 'error');
+            btn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+            btn.disabled = false;
+        }
+    } catch {
+        showToast('Network error. Please try again.', 'error');
+        btn.innerHTML = '<i class="fa-solid fa-trash-can"></i>';
+        btn.disabled = false;
+    }
+}
+
+function showToast(msg, type) {
+    const toast = document.getElementById('toast');
+    toast.textContent = msg;
+    toast.className = `toast toast-${type} show`;
+    setTimeout(() => { toast.className = 'toast'; }, 3500);
+}
+
+document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('searchForm').submit();
+});
+</script>
+{% endblock %}

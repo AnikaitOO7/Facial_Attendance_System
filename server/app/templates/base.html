@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}QantAI Attendance{% endblock %}</title>
+    <meta name="description" content="Real-time facial recognition attendance system by QantAI.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/static/style.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <nav class="sidebar" id="sidebar">
+            <div class="logo">
+                <div class="logo-icon"><i class="fa-solid fa-fingerprint"></i></div>
+                <div>
+                    <span class="logo-name">QantAI</span>
+                    <span class="logo-sub">Attendance</span>
+                </div>
+            </div>
+
+            <ul class="nav-links">
+                <li class="nav-section-label">Overview</li>
+                <li>
+                    <a href="/" class="{% if request.url.path == '/' %}active{% endif %}" id="nav-dashboard">
+                        <i class="fa-solid fa-gauge-high"></i><span>Dashboard</span>
+                    </a>
+                </li>
+
+                <li class="nav-divider"></li>
+                <li class="nav-section-label">Management</li>
+                <li>
+                    <a href="/employees" class="{% if '/employees' in request.url.path and '/profiles' not in request.url.path %}active{% endif %}" id="nav-employees">
+                        <i class="fa-solid fa-users"></i><span>Employees</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/profiles" class="{% if '/profiles' in request.url.path %}active{% endif %}" id="nav-profiles">
+                        <i class="fa-solid fa-id-card"></i><span>Profiles</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="/attendance" class="{% if '/attendance' in request.url.path %}active{% endif %}" id="nav-attendance">
+                        <i class="fa-solid fa-list-check"></i><span>Attendance</span>
+                    </a>
+                </li>
+
+                <li class="nav-divider"></li>
+                <li class="nav-section-label">System</li>
+                {% if admin and admin.role == 'superadmin' %}
+                <li>
+                    <a href="/admins" class="{% if '/admins' in request.url.path %}active{% endif %}" id="nav-admins">
+                        <i class="fa-solid fa-user-shield"></i><span>Admins</span>
+                        <span class="nav-badge">SA</span>
+                    </a>
+                </li>
+                {% endif %}
+                <li>
+                    <a href="/logout" id="nav-logout">
+                        <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+                    </a>
+                </li>
+            </ul>
+
+            <div class="sidebar-footer">
+                <div class="admin-chip">
+                    <div class="admin-avatar">{{ admin.username[0].upper() if admin else 'A' }}</div>
+                    <div class="admin-info">
+                        <span class="admin-name">{{ admin.username if admin else 'Admin' }}</span>
+                        <span class="admin-role">{{ admin.role if admin else '' }}</span>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

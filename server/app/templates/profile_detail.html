@@ -1,0 +1,267 @@
+{% extends "base.html" %}
+{% block title %}Employee Analytics — {{ user.name }}{% endblock %}
+
+{% block content %}
+<div class="page-header-row">
+    <div class="page-header">
+        <div style="display:flex; align-items:center; gap:1rem;">
+            <a href="/profiles" class="btn btn-secondary btn-sm" style="padding:0.5rem;"><i class="fa-solid fa-arrow-left"></i></a>
+            <div>
+                <h1 style="font-size:1.5rem; margin-bottom:0.1rem;">{{ user.name }}</h1>
+                <p class="text-muted" style="font-size:0.85rem;">Employee Analytics & History</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="analytics-layout">
+    <!-- LEFT SIDE: Profile Card & Quick Stats -->
+    <div class="analytics-sidebar">
+        <!-- Identity Card -->
+        <div class="glass-card id-card">
+            <div class="id-face-wrap">
+                {% if has_face %}
+                <img class="id-face" src="/api/face/{{ user.roll_number }}" alt="{{ user.name }}">
+                {% else %}
+                <div class="id-face-placeholder">{{ user.name[0].upper() }}</div>
+                {% endif %}
+            </div>
+            <div class="id-info">
+                <h2>{{ user.name }}</h2>
+                <span class="badge badge-accent">{{ user.roll_number }}</span>
+            </div>
+            <div class="id-meta">
+                <div class="meta-item">
+                    <span class="meta-label"><i class="fa-solid fa-building"></i> Department</span>
+                    <span class="meta-value">{{ user.student_class }}</span>
+                </div>
+                <div class="meta-item">
+                    <span class="meta-label"><i class="fa-solid fa-briefcase"></i> Designation</span>
+                    <span class="meta-value">{{ user.section }}</span>
+                </div>
+            </div>
+            
+            <div class="today-status-box">
+                <div class="ts-header">Today's Status</div>
+                {% if today_login and today_logout %}
+                <div class="ts-state ts-completed"><i class="fa-solid fa-circle-check"></i> Day Completed</div>
+                <div class="ts-times">
+                    <span><i class="fa-solid fa-right-to-bracket"></i> {{ today_login }}</span>
+                    <span><i class="fa-solid fa-right-from-bracket"></i> {{ today_logout }}</span>
+                </div>
+                {% elif today_login %}
+                <div class="ts-state ts-active"><i class="fa-solid fa-spinner fa-spin"></i> Active (Working)</div>
+                <div class="ts-times">
+                    <span><i class="fa-solid fa-right-to-bracket"></i> {{ today_login }}</span>
+                </div>
+                {% else %}
+                <div class="ts-state ts-absent"><i class="fa-solid fa-circle-xmark"></i> Absent</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="stats-grid-vertical">
+            <div class="stat-box">
+                <div class="stat-icon s-blue"><i class="fa-solid fa-calendar-check"></i></div>
+                <div class="stat-details">
+                    <span class="stat-num">{{ month_rate }}%</span>
+                    <span class="stat-text">Attendance (This Month)</span>
+                </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon s-purple"><i class="fa-solid fa-fire"></i></div>
+                <div class="stat-details">
+                    <span class="stat-num">{{ streak }} <small>days</small></span>
+                    <span class="stat-text">Current Streak (Max: {{ max_streak }})</span>
+                </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon s-green"><i class="fa-solid fa-clock"></i></div>
+                <div class="stat-details">
+                    <span class="stat-num">{{ avg_hours }}<small>h</small></span>
+                    <span class="stat-text">Avg. Working Hours</span>
+                </div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-icon s-orange"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <div class="stat-details">
+                    <span class="stat-num">{{ late_arrivals }}</span>
+                    <span class="stat-text">Late Arrivals (All Time)</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT SIDE: Charts & History -->
+    <div class="analytics-main">
+        
+        <!-- Activity Chart (Weekly Hours) -->
+        <div class="glass-card">
+            <h3 class="card-title"><i class="fa-solid fa-chart-column"></i> Weekly Working Hours</h3>
+            {% if weekly_chart %}
+            <div class="bar-chart-container">
+                <div class="bar-chart">
+                    {% set max_h = 0 %}
+                    {% for w in weekly_chart %}
+                        {% if w.hours > max_h %}{% set max_h = w.hours %}{% endif %}
+                    {% endfor %}
+                    {% set max_h = [max_h, 40]|max %}
+                    
+                    {% for w in weekly_chart %}
+                    <div class="bar-group">
+                        <div class="bar-track">
+                            <div class="bar-fill" style="height: {{ (w.hours / max_h * 100)|round }}%;" title="{{ w.hours }} hours"></div>
+                        </div>
+                        <div class="bar-label">{{ w.week.split('-W')[1] }}</div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div class="chart-y-axis">
+                    <span>{{ max_h|round }}h</span>
+                    <span>{{ (max_h/2)|round }}h</span>
+                    <span>0h</span>
+                </div>
+            </div>
+            {% else %}
+            <div class="empty-state" style="padding:1rem;"><p>No weekly data available yet.</p></div>
+            {% endif %}
+        </div>
+
+        <!-- Recent History Table -->
+        <div class="glass-card">
+            <h3 class="card-title"><i class="fa-solid fa-clock-rotate-left"></i> Recent Activity (Last 30 Days)</h3>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Day</th>
+                            <th>Log In</th>
+                            <th>Log Out</th>
+                            <th>Duration</th>
+                            <th>Breaks</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for h in history %}
+                        <tr>
+                            <td style="font-weight:600;">{{ h.date.strftime('%b %d, %Y') }}</td>
+                            <td class="text-muted">{{ h.day_name }}</td>
+                            <td>
+                                {% if h.login_time %}
+                                <span class="badge badge-success"><i class="fa-solid fa-right-to-bracket"></i> {{ h.login_time }}</span>
+                                {% if h.is_late %}
+                                <span class="badge badge-warning" style="font-size:0.6rem; margin-left:4px;">LATE</span>
+                                {% endif %}
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if h.logout_time %}
+                                <span class="badge badge-warning"><i class="fa-solid fa-right-from-bracket"></i> {{ h.logout_time }}</span>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if h.duration %}
+                                <span style="font-weight:700; font-variant-numeric:tabular-nums;">{{ h.duration }}</span>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if h.break_duration %}
+                                <span style="font-weight:600; font-size:0.8rem; color:var(--text-muted); font-variant-numeric:tabular-nums;">{{ h.break_duration }}</span>
+                                {% else %}
+                                <span class="text-muted">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if h.status == 'completed' %}
+                                <span style="color:#10b981; font-weight:600; font-size:0.8rem;"><i class="fa-solid fa-circle-check"></i> Done</span>
+                                {% elif h.status == 'active' %}
+                                <span style="color:#818cf8; font-weight:600; font-size:0.8rem;"><i class="fa-solid fa-circle"></i> Active</span>
+                                {% else %}
+                                <span style="color:#6b7280; font-weight:600; font-size:0.8rem;"><i class="fa-solid fa-circle-xmark"></i> Absent</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7">
+                                <div class="empty-state" style="padding:2rem 1rem;">
+                                    <i class="fa-solid fa-calendar-xmark"></i>
+                                    <p>No activity recorded in the last 30 days.</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<style>
+.analytics-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 1.5rem;
+}
+
+/* ID Card */
+.id-card { display:flex; flex-direction:column; align-items:center; text-align:center; padding:2rem 1.5rem; }
+.id-face-wrap { margin-bottom:1rem; position:relative; }
+.id-face { width:100px; height:100px; border-radius:24px; object-fit:cover; border:3px solid var(--border); box-shadow:0 8px 24px rgba(0,0,0,0.4); }
+.id-face-placeholder { width:100px; height:100px; border-radius:24px; background:linear-gradient(135deg,var(--accent),#a855f7); display:flex; align-items:center; justify-content:center; font-size:2.5rem; font-weight:700; color:white; }
+.id-info h2 { font-size:1.25rem; margin-bottom:0.4rem; }
+.id-meta { width:100%; margin-top:1.5rem; padding-top:1.5rem; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr; gap:1rem; text-align:left; }
+.meta-item { display:flex; flex-direction:column; gap:0.25rem; }
+.meta-label { font-size:0.7rem; font-weight:600; color:var(--text-secondary); text-transform:uppercase; display:flex; align-items:center; gap:0.3rem; }
+.meta-value { font-size:0.9rem; font-weight:500; }
+
+.today-status-box { width:100%; margin-top:1.5rem; background:rgba(0,0,0,0.2); border:1px solid var(--border); border-radius:var(--radius); padding:1rem; text-align:left; }
+.ts-header { font-size:0.75rem; color:var(--text-secondary); text-transform:uppercase; font-weight:600; margin-bottom:0.5rem; }
+.ts-state { font-size:0.9rem; font-weight:700; margin-bottom:0.5rem; display:flex; align-items:center; gap:0.4rem; }
+.ts-completed { color:#10b981; }
+.ts-active { color:var(--accent-light); }
+.ts-absent { color:var(--text-muted); }
+.ts-times { display:flex; flex-direction:column; gap:0.25rem; font-size:0.8rem; font-family:monospace; color:var(--text-primary); }
+
+/* Quick Stats */
+.stats-grid-vertical { display:flex; flex-direction:column; gap:1rem; }
+.stat-box { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-lg); padding:1.25rem; display:flex; align-items:center; gap:1rem; backdrop-filter:blur(10px); }
+.stat-icon { width:42px; height:42px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0; }
+.s-blue { background:rgba(56,189,248,0.15); color:var(--info); }
+.s-purple { background:rgba(168,85,247,0.15); color:#a855f7; }
+.s-green { background:rgba(16,185,129,0.15); color:#10b981; }
+.s-orange { background:rgba(245,158,11,0.15); color:#f59e0b; }
+.stat-details { display:flex; flex-direction:column; }
+.stat-num { font-size:1.2rem; font-weight:700; line-height:1; }
+.stat-num small { font-size:0.75rem; color:var(--text-secondary); font-weight:500; }
+.stat-text { font-size:0.75rem; color:var(--text-secondary); margin-top:0.2rem; }
+
+/* Analytics Main */
+.analytics-main { display:flex; flex-direction:column; gap:1.5rem; }
+
+/* Bar Chart */
+.bar-chart-container { display:flex; height:200px; gap:1rem; margin-top:1rem; padding-bottom:0.5rem; }
+.chart-y-axis { display:flex; flex-direction:column; justify-content:space-between; color:var(--text-muted); font-size:0.75rem; font-weight:600; padding-bottom:20px; }
+.bar-chart { flex:1; display:flex; align-items:flex-end; justify-content:space-around; gap:0.5rem; border-bottom:1px solid var(--border); padding-bottom:0; position:relative; }
+.bar-group { display:flex; flex-direction:column; align-items:center; gap:0.5rem; height:100%; justify-content:flex-end; flex:1; }
+.bar-track { width:100%; max-width:40px; height:calc(100% - 25px); background:rgba(255,255,255,0.03); border-radius:6px 6px 0 0; position:relative; display:flex; align-items:flex-end; overflow:hidden; }
+.bar-fill { width:100%; background:linear-gradient(0deg, var(--accent), #a855f7); border-radius:6px 6px 0 0; transition:height 1s cubic-bezier(0.4, 0, 0.2, 1); min-height:2px; }
+.bar-track:hover .bar-fill { filter:brightness(1.2); }
+.bar-label { font-size:0.7rem; color:var(--text-secondary); font-weight:600; height:20px; }
+
+@media (max-width: 900px) {
+    .analytics-layout { grid-template-columns: 1fr; }
+}
+</style>
+{% endblock %}

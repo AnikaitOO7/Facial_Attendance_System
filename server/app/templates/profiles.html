@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% block title %}Employee Profiles — QantAI Attendance{% endblock %}
+
+{% block content %}
+<!-- Header -->
+<div class="page-header-row">
+    <div class="page-header">
+        <h1><i class="fa-solid fa-id-card" style="color:var(--accent-light);"></i> Employee Profiles</h1>
+        <p class="text-muted">{{ total }} employee{{ 's' if total != 1 else '' }} — Today's attendance snapshot ({{ today }})</p>
+    </div>
+    <a href="/employees/add" class="btn btn-primary" id="btn-add-employee">
+        <i class="fa-solid fa-user-plus"></i> Add Employee
+    </a>
+</div>
+
+<!-- Status Summary -->
+<div class="profile-stats">
+    <div class="profile-stat-chip active-chip">
+        <i class="fa-solid fa-circle"></i>
+        <span>Active: <strong>{{ profiles|selectattr('status','equalto','active')|list|length }}</strong></span>
+    </div>
+    <div class="profile-stat-chip completed-chip">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>Completed: <strong>{{ profiles|selectattr('status','equalto','completed')|list|length }}</strong></span>
+    </div>
+    <div class="profile-stat-chip absent-chip">
+        <i class="fa-solid fa-circle-xmark"></i>
+        <span>Absent: <strong>{{ profiles|selectattr('status','equalto','absent')|list|length }}</strong></span>
+    </div>
+</div>
+
+<!-- Profile Cards Grid -->
+{% if profiles %}
+<div class="profiles-grid">
+    {% for p in profiles %}
+    <a href="/profiles/{{ p.user.id }}" class="profile-card-link">
+    <div class="profile-card profile-{{ p.status }}" id="profile-{{ p.user.id }}">
+        <!-- Status indicator -->
+        <div class="profile-status-dot status-dot-{{ p.status }}" title="{{ p.status|capitalize }}"></div>
+
+        <!-- Face & Identity -->
+        <div class="profile-header">
+            {% if p.has_face %}
+            <img class="profile-face" src="/api/face/{{ p.user.roll_number }}" alt="{{ p.user.name }}">
+            {% else %}
+            <div class="profile-face-placeholder">{{ p.user.name[0].upper() }}</div>
+            {% endif %}
+            <div class="profile-identity">
+                <h3 class="profile-name">{{ p.user.name }}</h3>
+                <span class="badge badge-accent">{{ p.user.roll_number }}</span>
+            </div>
+        </div>
+
+        <!-- Info Grid -->
+        <div class="profile-info-grid">
+            <div class="profile-info-item">
+                <span class="info-label"><i class="fa-solid fa-building"></i> Department</span>
+                <span class="info-value">{{ p.user.student_class }}</span>
+            </div>
+            <div class="profile-info-item">
+                <span class="info-label"><i class="fa-solid fa-briefcase"></i> Designation</span>
+                <span class="info-value">{{ p.user.section }}</span>
+            </div>
+        </div>
+
+        <!-- Time Grid -->
+        <div class="profile-time-grid">
+            <div class="time-block time-in">
+                <span class="time-label"><i class="fa-solid fa-right-to-bracket"></i> Log In</span>
+                {% if p.login_time %}
+                <span class="time-value">{{ p.login_time }}</span>
+                {% else %}
+                <span class="time-value time-na">—</span>
+                {% endif %}
+            </div>
+            <div class="time-block time-out">
+                <span class="time-label"><i class="fa-solid fa-right-from-bracket"></i> Log Out</span>
+                {% if p.logout_time %}
+                <span class="time-value">{{ p.logout_time }}</span>
+                {% else %}
+                <span class="time-value time-na">—</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Duration -->
+        {% if p.duration %}
+        <div class="profile-duration">
+            <i class="fa-solid fa-clock"></i> Working Hours: <strong>{{ p.duration }}</strong>
+        </div>
+        {% elif p.login_time and not p.logout_time %}
+        <div class="profile-duration duration-active">
+            <i class="fa-solid fa-spinner fa-spin"></i> Currently working...
+        </div>
+        {% endif %}
+
+        <!-- Footer -->
+        <div class="profile-card-footer">
+            <span class="profile-status-badge badge-{{ p.status }}">
+                {% if p.status == 'completed' %}
+                <i class="fa-solid fa-circle-check"></i> Done
+                {% elif p.status == 'active' %}
+                <i class="fa-solid fa-circle"></i> Active
+                {% else %}
+                <i class="fa-solid fa-circle-xmark"></i> Absent
+                {% endif %}
+            </span>
+            <span class="profile-view-link"><i class="fa-solid fa-chart-line"></i> Analytics</span>
+        </div>
+    </div>
+    </a>
+    {% endfor %}
+</div>
+{% else %}
+<div class="glass-card">
+    <div class="empty-state">
+        <i class="fa-solid fa-id-card"></i>
+        <p>No employees registered. Add employees to see their profiles.</p>
+        <a href="/employees/add" class="btn btn-primary" style="margin-top:1rem;">
+            <i class="fa-solid fa-user-plus"></i> Register First Employee
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<style>
+/* Profile Stats Bar */
+.profile-stats {
+    display:flex; gap:0.75rem; margin-bottom:1.5rem; flex-wrap:wrap;
+}
+.profile-stat-chip {
+    display:flex; align-items:center; gap:0.5rem;
+    padding:0.5rem 1rem; border-radius:2rem;
+    font-size:0.82rem; font-weight:500;
+}
+.active-chip { background:rgba(99,102,241,0.1); color:var(--accent-light); border:1px solid rgba(99,102,241,0.2); }
+.active-chip i { color:var(--accent-light); font-size:0.5rem; }
+.completed-chip { background:rgba(16,185,129,0.1); color:#10b981; border:1px solid rgba(16,185,129,0.2); }
+.completed-chip i { color:#10b981; }
+.absent-chip { background:rgba(239,68,68,0.1); color:#ef4444; border:1px solid rgba(239,68,68,0.2); }
+.absent-chip i { color:#ef4444; }
+
+/* Profiles Grid */
+.profiles-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));
+    gap:1.25rem;
+}
+
+/* Profile Card */
+.profile-card {
+    background:rgba(17,24,39,0.55);
+    backdrop-filter:blur(20px);
+    border:1px solid var(--border);
+    border-radius:var(--radius-lg);
+    padding:1.5rem;
+    display:flex; flex-direction:column; gap:1rem;
+    position:relative;
+    transition:all 0.3s ease;
+}
+.profile-card:hover {
+    border-color:rgba(99,102,241,0.25);
+    box-shadow:0 8px 32px rgba(0,0,0,0.3);
+    transform:translateY(-2px);
+}
+.profile-card-link {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+.profile-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+.profile-view-link {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent-light);
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: var(--transition);
+}
+.profile-card:hover .profile-view-link {
+    transform: translateX(4px);
+}
+.profile-active { border-left:3px solid var(--accent-light); }
+.profile-completed { border-left:3px solid #10b981; }
+.profile-absent { border-left:3px solid rgba(239,68,68,0.4); }
+
+/* Status dot */
+.profile-status-dot {
+    position:absolute; top:1rem; right:1rem;
+    width:10px; height:10px; border-radius:50%;
+}
+.status-dot-active { background:#6366f1; box-shadow:0 0 8px rgba(99,102,241,0.6); animation:dotPulse 2s infinite; }
+.status-dot-completed { background:#10b981; box-shadow:0 0 8px rgba(16,185,129,0.5); }
+.status-dot-absent { background:#4b5563; }
+@keyframes dotPulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* Face */
+.profile-header { display:flex; align-items:center; gap:1rem; }
+.profile-face {
+    width:64px; height:64px; border-radius:16px; object-fit:cover;
+    border:2px solid var(--border);
+}
+.profile-face-placeholder {
+    width:64px; height:64px; border-radius:16px;
+    background:linear-gradient(135deg,var(--accent),#a855f7);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.5rem; font-weight:700; color:white;
+}
+.profile-identity { flex:1; }
+.profile-name { font-size:1.05rem; font-weight:700; margin-bottom:0.25rem; }
+
+/* Info Grid */
+.profile-info-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;
+}
+.profile-info-item {
+    display:flex; flex-direction:column; gap:0.15rem;
+}
+.info-label {
+    font-size:0.7rem; font-weight:600; color:var(--text-secondary);
+    text-transform:uppercase; letter-spacing:0.05em;
+    display:flex; align-items:center; gap:0.3rem;
+}
+.info-label i { font-size:0.65rem; }
+.info-value { font-size:0.88rem; font-weight:500; }
+
+/* Time Grid */
+.profile-time-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:0.5rem;
+}
+.time-block {
+    padding:0.6rem 0.75rem; border-radius:var(--radius);
+    display:flex; flex-direction:column; gap:0.25rem;
+}
+.time-in { background:rgba(16,185,129,0.06); border:1px solid rgba(16,185,129,0.12); }
+.time-out { background:rgba(245,158,11,0.06); border:1px solid rgba(245,158,11,0.12); }
+.time-label {
+    font-size:0.7rem; font-weight:600; color:var(--text-secondary);
+    display:flex; align-items:center; gap:0.3rem;
+}
+.time-in .time-label i { color:#10b981; }
+.time-out .time-label i { color:#f59e0b; }
+.time-value { font-size:1rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.time-na { color:var(--text-secondary); font-weight:400; }
+
+/* Duration */
+.profile-duration {
+    font-size:0.82rem; color:var(--text-secondary);
+    display:flex; align-items:center; gap:0.4rem;
+}
+.duration-active { color:var(--accent-light); }
+.duration-active strong { color:var(--accent-light); }
+
+/* Status Badge */
+.profile-status-badge {
+    padding:0.4rem 0.8rem; border-radius:2rem;
+    font-size:0.75rem; font-weight:600;
+    display:flex; align-items:center; gap:0.4rem; width:fit-content;
+}
+.badge-active { background:rgba(99,102,241,0.1); color:var(--accent-light); }
+.badge-completed { background:rgba(16,185,129,0.1); color:#10b981; }
+.badge-absent { background:rgba(107,114,128,0.1); color:#6b7280; }
+</style>
+{% endblock %}
